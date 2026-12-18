@@ -1,0 +1,5 @@
+.qtcreator/
+.qmlls.ini
+*.7z
+CMakeLists.txt.user
+build/
