@@ -16,14 +16,14 @@ Item {
         anchors.bottomMargin: 115
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10
+        anchors.leftMargin: 5
+        anchors.rightMargin: 5
 
 
         Label {
             text: qsTr("Albums")
             font.pixelSize: 20
-            Layout.margins: 10
+            Layout.margins: 5
             font.bold: true
             wrapMode: Text.WordWrap
         }
@@ -34,7 +34,7 @@ Item {
             Layout.fillWidth: true
             clip: true
             Layout.fillHeight: true
-            readonly property int preferredCellWidth: 220
+            readonly property int preferredCellWidth: 165
             readonly property int columns: Math.max(
                 1,
                 Math.floor(width / preferredCellWidth)
@@ -54,6 +54,13 @@ Item {
                 width: albumGrid.cellWidth
                 height: albumGrid.cellHeight
 
+
+
+                TapHandler {
+                    // show something if right click
+                    acceptedButtons: Qt.RightButton
+                    onTapped: contMenu.popup()
+                }
 
                 Menu {
                     id: contMenu
@@ -76,24 +83,32 @@ Item {
                             id: fav
 
                             readonly property bool isFav: {
-                                const favSet = window.favouriteSet
-                                return favSet[window.normaliseUrl(modelData.fileUrl)] === true
-                            }
-
+                                  const favSet = window.favouriteSet
+                                  const tracks = modelData.tracks
+                                  if (!tracks || tracks.length === 0)
+                                      return false
+                                  for (let i = 0; i < tracks.length; ++i) {
+                                      if (favSet[window.normaliseUrl(tracks[i].fileUrl)] !== true)
+                                          return false
+                                  }
+                                  return true
+                              }
                             text: isFav
-                                  ? qsTr("Remove from favourites")
-                                  : qsTr("Add to favourites")
+                                  ? qsTr("Remove album from favourites")
+                                  : qsTr("Add album to favourites")
 
                             onTriggered: {
-                                db.setFavourite(modelData.fileUrl, !isFav)
+                                const target = !isFav
+                                for (const t of modelData.tracks)
+                                    db.setFavourite(t.fileUrl, target)
                             }
                         }
                         MenuItem {
                             id: edit_tag
-                            text: qsTr("Edit tag")
+                            text: qsTr("Delete album")
                             onTriggered: {
 
-                            console.log("Edit tag")
+                            console.log("Delete album")
                             }
                         }
                         }
@@ -127,7 +142,6 @@ Item {
                     Rectangle {
                         id: album_square
 
-                        Layout.alignment: Qt.AlignHCenter
                         Layout.preferredWidth: Math.min(parent.width * 0.94, 260)
                         Layout.preferredHeight: Layout.preferredWidth
 

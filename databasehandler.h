@@ -13,6 +13,10 @@ class DatabaseHandler : public QObject
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
     Q_PROPERTY(int favouritesRevision READ favouritesRevision NOTIFY favouritesChanged)
 
+    Q_PROPERTY(QVariantList playlists
+                   READ playlists
+                       NOTIFY pListChanged)
+
 public:
     explicit DatabaseHandler(const QString &dbPath, QObject *parent = nullptr);
     ~DatabaseHandler() override;
@@ -30,10 +34,39 @@ public:
     Q_INVOKABLE bool isFavourite(const QUrl &track) const;
     Q_INVOKABLE QVariantList favouriteUrls() const;
 
+
+
+    // Playlist management
+    QVariantList playlists() const;
+
+    Q_INVOKABLE bool createPlaylist(
+        const QString &name
+        );
+
+
+    Q_INVOKABLE bool deletePlaylist(int playlistId);
+
+
+    Q_INVOKABLE bool addTrackToPlaylist(
+        int playlistId,
+        const QUrl &track
+        );
+
+
+    Q_INVOKABLE bool removeTrackFromPlaylist(
+        int playlistId,
+        const QUrl &track
+        );
+
+    Q_INVOKABLE QVariantList playlistTracks(
+        int playlistId
+        ) const;
+
 signals:
 
     void revisionChanged();
     void favouritesChanged();
+    void pListChanged();
 
 private:
     static QString toPath(const QUrl &track);
@@ -43,6 +76,7 @@ private:
     QSqlDatabase m_db;
     int m_revision = 0;
     int m_favRevision = 0;
+
 };
 
 #endif // DATABASEHANDLER_H

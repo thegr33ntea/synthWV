@@ -707,6 +707,10 @@ Item {
 
         onMoved: {
             musplay.setPosition(value * musplay.duration)
+            window.skip_count++
+            if (!window.skip_count && window.skip_count > window.skip_count - 1) {
+                console.log("Slider has been interacted with.")
+            }
         }
     }
 

@@ -3,6 +3,7 @@
 #include <QSqlError>
 #include <QDebug>
 #include <QDir>
+#include <QVariantMap>
 
 DatabaseHandler::DatabaseHandler(const QString &dbPath, QObject *parent)
     : QObject(parent)
@@ -17,9 +18,11 @@ DatabaseHandler::DatabaseHandler(const QString &dbPath, QObject *parent)
     }
 
     QSqlQuery pragma(m_db);
+    pragma.exec("PRAGMA foreign_keys = ON");
     pragma.exec("PRAGMA journal_mode=WAL");
     pragma.exec("PRAGMA synchronous=NORMAL");
-    createTables();
+    if (!createTables())
+        qWarning() << "CRITICAL: Database table creation failed.";
 }
 
 DatabaseHandler::~DatabaseHandler()
@@ -37,29 +40,68 @@ QString DatabaseHandler::toPath(const QUrl &track)
     return track.isLocalFile() ? track.toLocalFile() : track.toString();
 }
 
+
 bool DatabaseHandler::createTables()
 {
     QSqlQuery q(m_db);
+
+    // tracks, handles the play count
     const bool ok = q.exec(
         "CREATE TABLE IF NOT EXISTS tracks ("
-        "  id          INTEGER PRIMARY KEY AUTOINCREMENT,"
-        "  path        TEXT NOT NULL UNIQUE,"
-        "  play_count  INTEGER NOT NULL DEFAULT 0,"
-        "  last_played TEXT"
-        ")");
-    if (!ok)
-        qWarning() << "Create table failed:" << q.lastError().text();
+        "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        "path TEXT NOT NULL UNIQUE,"
+        "play_count INTEGER NOT NULL DEFAULT 0,"
+        "last_played TEXT"
+        ")"
+        );
 
-    // favourites
+    if (!ok)
+        qWarning() << "Create tracks failed:"
+                   << q.lastError().text();
+
+    // tracks the favourites
     const bool favsOk = q.exec(
         "CREATE TABLE IF NOT EXISTS favourites ("
-        "  path     TEXT PRIMARY KEY,"
-        "  added_at TEXT NOT NULL DEFAULT (datetime('now'))"
-        ")");
-    if (!favsOk)
-        qWarning() << "Create favourites table failed:" << q.lastError().text();
+        "path TEXT PRIMARY KEY,"
+        "added_at TEXT NOT NULL DEFAULT (datetime('now'))"
+        ")"
+        );
 
-    return ok && favsOk;
+    if (!favsOk)
+        qWarning() << "Create favourites failed:"
+                   << q.lastError().text();
+
+    // Playlists
+    const bool pListOK = q.exec(
+        "CREATE TABLE IF NOT EXISTS playlists ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        "name TEXT NOT NULL,"
+        "created_at TEXT NOT NULL DEFAULT (datetime('now'))"
+        ")"
+        );
+
+    if (!pListOK)
+        qWarning() << "Create playlists failed:"
+                   << q.lastError().text();
+
+    // Playlist tracks
+    const bool pListTracksOK = q.exec(
+        "CREATE TABLE IF NOT EXISTS playlist_tracks ("
+        "playlist_id INTEGER NOT NULL,"
+        "track_path TEXT NOT NULL,"
+        "position INTEGER NOT NULL DEFAULT 0,"
+        "PRIMARY KEY (playlist_id, track_path),"
+        "FOREIGN KEY (playlist_id) REFERENCES playlists(id)"
+        " ON DELETE CASCADE"
+        ")"
+        );
+
+    if (!pListTracksOK)
+        qWarning() << "Create playlist_tracks failed:"
+                   << q.lastError().text();
+
+    return ok && favsOk && pListOK && pListTracksOK;
+
 }
 
 bool DatabaseHandler::incrementPlayCount(const QUrl &track)
@@ -128,6 +170,201 @@ bool DatabaseHandler::isFavourite(const QUrl &track) const
 
     return q.exec() && q.next();
 }
+
+
+bool DatabaseHandler::deletePlaylist(int playlistId)
+{
+    if (!m_db.isOpen())
+        return false;
+
+    QSqlQuery q(m_db);
+    q.prepare("DELETE FROM playlists WHERE id = :id");
+    q.bindValue(":id", playlistId);
+
+    if (!q.exec()) {
+        qWarning() << "Delete playlist failed:"
+                   << q.lastError().text();
+        return false;
+    }
+
+
+    if (q.numRowsAffected() > 0)
+        emit pListChanged();
+    return true;
+}
+
+
+bool DatabaseHandler::removeTrackFromPlaylist(
+    int playlistId,
+    const QUrl &track)
+{
+    if (!m_db.isOpen())
+        return false;
+
+    QSqlQuery q(m_db);
+    q.prepare(
+        "DELETE FROM playlist_tracks "
+        "WHERE playlist_id = :id AND track_path = :path"
+        );
+
+    q.bindValue(":id", playlistId);
+    q.bindValue(":path", toPath(track));
+
+    if (!q.exec()) {
+        qWarning() << "Remove track failed:"
+                   << q.lastError().text();
+        return false;
+    }
+
+    if (q.numRowsAffected() > 0)
+        emit pListChanged();
+
+    return true;
+}
+
+
+QVariantList DatabaseHandler::playlistTracks(int playlistId) const
+{
+    QVariantList urls;
+
+    if (!m_db.isOpen())
+        return urls;
+
+    QSqlQuery q(m_db);
+    q.prepare(
+        "SELECT track_path FROM playlist_tracks "
+        "WHERE playlist_id = :id "
+        "ORDER BY position ASC, ROWID ASC"
+        );
+
+    q.bindValue(":id", playlistId);
+
+    if (!q.exec()) {
+        qWarning() << "Load playlist tracks failed:"
+                   << q.lastError().text();
+        return urls;
+    }
+
+    while (q.next()) {
+        const QString path = q.value(0).toString();
+
+        urls << (QDir::isAbsolutePath(path)
+                     ? QUrl::fromLocalFile(path)
+                     : QUrl(path));
+    }
+
+    return urls;
+}
+
+
+QVariantList DatabaseHandler::playlists() const
+{
+    QVariantList result;
+
+    if (!m_db.isOpen())
+        return result;
+
+    QSqlQuery q(m_db);
+
+    q.prepare(
+        "SELECT p.id, p.name, "
+        "COUNT(pt.track_path) AS track_count "
+        "FROM playlists p "
+        "LEFT JOIN playlist_tracks pt "
+        "ON p.id = pt.playlist_id "
+        "GROUP BY p.id "
+        "ORDER BY p.created_at DESC"
+        );
+
+    if (!q.exec()) {
+        qWarning() << "Load playlists failed:"
+                   << q.lastError().text();
+        return result;
+    }
+
+    while (q.next()) {
+        QVariantMap playlist;
+
+        playlist["id"] = q.value("id");
+        playlist["name"] = q.value("name");
+        playlist["trackCount"] = q.value("track_count");
+
+        result << playlist;
+    }
+
+    return result;
+}
+
+
+bool DatabaseHandler::createPlaylist(const QString &name)
+{
+    if (!m_db.isOpen())
+        return false;
+
+    const QString cleanName = name.trimmed();
+
+    if (cleanName.isEmpty())
+        return false;
+
+    QSqlQuery q(m_db);
+
+    q.prepare(
+        "INSERT INTO playlists (name) "
+        "VALUES (:name)"
+        );
+
+    q.bindValue(":name", cleanName);
+
+    if (!q.exec()) {
+        qWarning() << "Create playlist failed:"
+                   << q.lastError().text();
+        return false;
+    }
+
+    if (q.numRowsAffected() > 0)
+    emit pListChanged();
+
+    return true;
+}
+
+
+bool DatabaseHandler::addTrackToPlaylist(
+    int playlistId,
+    const QUrl &track)
+{
+    if (!m_db.isOpen())
+        return false;
+
+    QSqlQuery q(m_db);
+
+    q.prepare(
+        "INSERT OR IGNORE INTO playlist_tracks "
+        "(playlist_id, track_path, position) "
+        "VALUES ("
+        "    :id, "
+        "    :path, "
+        "    COALESCE(("
+        "        SELECT MAX(position) + 1 "
+        "        FROM playlist_tracks "
+        "        WHERE playlist_id = :id"
+        "    ), 0)"
+        ")"
+        );
+
+    q.bindValue(":id", playlistId);
+    q.bindValue(":path", toPath(track));
+
+    if (!q.exec()) {
+        qWarning() << "Add track failed:"
+                   << q.lastError().text();
+        return false;
+    }
+    if (q.numRowsAffected() > 0)
+    emit pListChanged();
+
+    return true;
+}
+
 
 QVariantList DatabaseHandler::favouriteUrls() const
 {

@@ -164,6 +164,15 @@ QVariantMap makeSearchResult(const QFileInfo &fi, const TagLib::FileRef &f, cons
     if (f.audioProperties())
         m["duration"] = f.audioProperties()->lengthInMilliseconds();
 
+    // needed for sorting by album (disc, then track number)
+    if (!f.isNull() && f.tag())
+        m["trackNumber"] = static_cast<int>(f.tag()->track());
+
+    if (!f.isNull() && f.file()) {
+        TagLib::PropertyMap props = f.file()->properties();
+        m["discNumber"] = discNumber(props);
+    }
+
     return m;
 }
 
@@ -273,42 +282,92 @@ void appendTrackToGroup(QMap<QString, QVariantMap> &groups,
 
 
 // --------------------------------------------------
-// 6. ALBUMS: SORTING + FINAL OUTPUT
+// 6. SORTING + FINAL OUTPUT
 // --------------------------------------------------
 
-// Disc, then track number (untagged last), then title.
+// Album page: disc, then track number (untagged last), then title.
 void sortTracks(QVariantList &tracks)
 {
     std::sort(tracks.begin(), tracks.end(),
-        [](const QVariant &a, const QVariant &b) {
-            const QVariantMap ma = a.toMap();
-            const QVariantMap mb = b.toMap();
+              [](const QVariant &a, const QVariant &b) {
+                  const QVariantMap ma = a.toMap();
+                  const QVariantMap mb = b.toMap();
 
-            const int da = qMax(1, ma["discNumber"].toInt());
-            const int db = qMax(1, mb["discNumber"].toInt());
-            if (da != db)
-                return da < db;
+                  const int da = qMax(1, ma["discNumber"].toInt());
+                  const int db = qMax(1, mb["discNumber"].toInt());
+                  if (da != db)
+                      return da < db;
 
-            const int na = ma["trackNumber"].toInt();
-            const int nb = mb["trackNumber"].toInt();
+                  const int na = ma["trackNumber"].toInt();
+                  const int nb = mb["trackNumber"].toInt();
 
-            if (na != nb) {
-                if (na == 0) return false;   // untagged tracks go last
-                if (nb == 0) return true;
-                return na < nb;
-            }
-            return ma["title"].toString().compare(
-                       mb["title"].toString(), Qt::CaseInsensitive) < 0;
-        });
+                  if (na != nb) {
+                      /* if (na == 0) return false;   // untagged tracks go last
+                      if (nb == 0) return true;
+                    TO BE RESERVED FOR A LATER SETTING */
+                      return na < nb;
+                  }
+                  return ma["title"].toString().compare(
+                             mb["title"].toString(), Qt::CaseInsensitive) < 0;
+              });
 }
 
 void sortAlbumsAlphabetically(QVariantList &albums)
 {
     std::sort(albums.begin(), albums.end(),
-        [](const QVariant &a, const QVariant &b) {
-            return a.toMap()["album"].toString().compare(
-                       b.toMap()["album"].toString(), Qt::CaseInsensitive) < 0;
-        });
+              [](const QVariant &a, const QVariant &b) {
+                  return a.toMap()["album"].toString().compare(
+                             b.toMap()["album"].toString(), Qt::CaseInsensitive) < 0;
+              });
+}
+
+// Song list: "title", "album" or "duration"; add "_revrs" to flip any of them.
+void setSortMode(QVariantList &songs, const QString &mode)
+{
+    auto cmp = [](const QVariantMap &a, const QVariantMap &b, const char *key) {
+        return a[key].toString().compare(b[key].toString(), Qt::CaseInsensitive);
+    };
+
+    // untagged tracks (0) go last
+    auto trackCmp = [](const QVariantMap &a, const QVariantMap &b) {
+        const int na = a["trackNumber"].toInt();
+        const int nb = b["trackNumber"].toInt();
+        if (na == nb) return 0;
+       /* if (na == 0)  return 1;
+        if (nb == 0)  return -1;
+        TO BE ACTIVATED BY TOGGLING, NA ATM*/
+        return na < nb ? -1 : 1;
+    };
+
+    auto discCmp = [](const QVariantMap &a, const QVariantMap &b) {
+        return qMax(1, a["discNumber"].toInt()) - qMax(1, b["discNumber"].toInt());
+    };
+
+    const QString suffix = QStringLiteral("_revrs");
+    const bool reverse = mode.endsWith(suffix);
+    const QString base = reverse ? mode.chopped(suffix.size()) : mode;
+
+    std::sort(songs.begin(), songs.end(),
+              [&](const QVariant &a, const QVariant &b) {
+                  const QVariantMap ma = a.toMap();
+                  const QVariantMap mb = b.toMap();
+                  int r = 0;
+
+                  if (base == "album") {
+                      r = cmp(ma, mb, "album");
+                      if (r == 0) r = discCmp(ma, mb);
+                      if (r == 0) r = trackCmp(ma, mb);
+                      if (r == 0) r = cmp(ma, mb, "title");
+                  } else if (base == "duration") {
+                      r = ma["duration"].toInt() - mb["duration"].toInt();
+                      if (r == 0) r = cmp(ma, mb, "title");
+                  } else {                           // "title" (default)
+                      r = cmp(ma, mb, "title");
+                      if (r == 0) r = cmp(ma, mb, "artist");
+                  }
+
+                  return reverse ? r > 0 : r < 0;
+              });
 }
 
 // Turns the key->album map into the sorted list QML expects.
@@ -319,6 +378,20 @@ QVariantList finaliseAlbums(const QMap<QString, QVariantMap> &groups)
     for (QVariantMap g : groups) {
         QVariantList tracks = g["tracks"].toList();
         sortTracks(tracks);
+        if (!g["hasAlbumArtist"].toBool()) {
+            QMap<QString, int> counts;
+            QString top;
+            for (const QVariant &t : tracks) {
+                const QString a = t.toMap()["artist"].toString();
+                if (++counts[a] > counts.value(top))
+                    top = a;
+            }
+
+            if (counts.value(top) * 2 <= tracks.size())
+                g["artist"] = "Various Artists";
+            else if (!top.isEmpty())
+                g["artist"] = top;
+        }
         g["tracks"] = tracks;
         out << g;
     }
@@ -369,6 +442,7 @@ QVariantList Scanner::search(const QUrl &folder, const QString &text)
         out << makeSearchResult(fi, f, tags);
     }
 
+    setSortMode(out, m_songSort);
     return out;
 }
 
@@ -392,21 +466,26 @@ QVariantList Scanner::albums_set(const QUrl &folder)
         QString album        = toQString(f.tag()->album());
 
         TagLib::PropertyMap props = f.file()->properties();
-        QString albumArtist = albumArtistOr(props, artist);
-        int disc            = discNumber(props);
+        const QString tagged = albumArtistOr(props, QString());
+        const QString albumArtist = !tagged.isEmpty() ? tagged
+                                    : !artist.isEmpty() ? artist
+                                                        : "Unknown Artist";
 
-        if (album.isEmpty())       album = "[Unknown album]";
-        if (albumArtist.isEmpty()) albumArtist = "Unknown Artist";
+        if (album.isEmpty()) album = "[Unknown album]";
 
-        // group by "album artist - album"
-        const QString key = albumArtist + " - " + album;
-        disc = discNumber(props);   // read again, as the original did
-        const QVariantMap track = makeTrackEntry(fi, f, disc);
+        // no ALBUMARTIST: songs in the same folder belong together
+        const QString key = (tagged.isEmpty() ? fi.absolutePath() : tagged)
+                            + " - " + album;
+        const QVariantMap track = makeTrackEntry(fi, f, discNumber(props));
 
         if (groups.contains(key)) {
             appendTrackToGroup(groups, key, track);
             continue;
         }
+
+        QVariantMap entry = makeAlbumEntry(fi, f, key, album, albumArtist, track);
+        entry["hasAlbumArtist"] = !tagged.isEmpty();
+        groups.insert(key, entry);
 
         groups.insert(key, makeAlbumEntry(fi, f, key, album, albumArtist, track));
     }

@@ -59,7 +59,7 @@ Rectangle {
             }
 
             Label {
-                text: qsTr("Thanks for installing synthWV, a rather jam packed music player for Linux.\nThe setup won't take a few minutes.")
+                text: qsTr("Thanks for installing synthWV, a rather jam packed music player for " + window.osName + ".\nThe setup won't take a few minutes.")
                 color: sysPalette.windowText
                 font.pixelSize: 14
                 wrapMode: Text.WordWrap

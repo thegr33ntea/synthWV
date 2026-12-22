@@ -1,4 +1,4 @@
-// Main.qml - The skeleton of the program. Hosts the sidebar, keybindings, the about dialogue, etc.
+// Main.qml - The skeleton of the program. Initialises the sidebar, keybindings, etc.
 
 import QtQuick
 import QtQuick.Effects
@@ -8,7 +8,6 @@ import Qt.labs.folderlistmodel
 import QtQuick.Dialogs
 import QtCore
 import QtMultimedia
-
 
 ApplicationWindow {
     id: window
@@ -28,13 +27,7 @@ ApplicationWindow {
             }
     property bool hasEmbeddedArt: false
     property int artRevision: 0
-
-
     property color slider_colour: "#808080"
-
-    // theme, the old way.
-    // property bool useGradient: synthhwv_pref_settings.theme === "simple"
-     // property bool useBlur: synthhwv_pref_settings.theme === "glass"
 
     // if the gradient has a light colour, white. if not, dark grey.
     property color textColour: {
@@ -58,13 +51,19 @@ ApplicationWindow {
 
     color: sysPalette.window
 
-
+    property var contextTrack: null
     property var results: []
     property var allTracks: []
     property int queue_current: -1
     property var selectedAlbum: null
+    property var selectedPList: null
 
     function normaliseUrl(url) {
+        if (url === undefined || url === null) {
+            console.warn("normaliseUrl called with", url)
+            console.trace()
+            return ""
+        }
         return decodeURIComponent(url.toString())
     }
 
@@ -89,7 +88,13 @@ ApplicationWindow {
     }
 
     // preferences for synthwv
-    readonly property var theme: ["glass", "simple", "vanilla"]
+    readonly property var theme: ["glass", "simple"]
+    readonly property var sort_option: ["albums", "artist", "song", "runtime"]
+    readonly property var reverse: ["no", "yes"]
+
+    // counts the total amount of times skipped
+    property int skip_count: 0
+    readonly property int skip_limit: musplay.duration > 105000 ? 12 : 8
 
     property var queue_list: []   // the queue currently being played
 
@@ -98,6 +103,9 @@ ApplicationWindow {
     property int scanTotal: 0
     property string scanFile: ""
     property bool shuffle: false
+
+
+    property string osName: (Qt.platform.os.charAt(0).toUpperCase() + Qt.platform.os.slice(1))
 
     function startScan() {
         scanDone = 0
@@ -192,6 +200,8 @@ ApplicationWindow {
         category: "Player"
 
         property string theme_mplay: "glass"
+        property string song_sort: "album"
+        property string reverse_enabled: "no"
 
     }
     Settings {
@@ -206,14 +216,20 @@ ApplicationWindow {
     // music player
     MusPlayerUI {
         id: musplay_ui
+       // visible: musplay.mediaStatus !== MediaPlayer.NoMedia
         z: 97
     }
 
 
     Component.onCompleted: {
+        scanner.sortMode(synthwv_pref_settings.song_sort)
         window.allTracks = scanner.search(songmodel.folder, "")
         window.results = window.allTracks
         window.albums = scanner.albums_set(songmodel.folder)
+
+
+        scanner.setSortMode(synthwv_pref_settings.song_sort)
+        window.allTracks = scanner.search(songmodel.folder, "")
 
         console.log("DIAG allTracks:", allTracks.length,
                     "| fav keys:", JSON.stringify(Object.keys(favouriteSet)),
@@ -231,6 +247,13 @@ ApplicationWindow {
         return m + ":" + (s < 10 ? "0" : "") + s
     }
 
+    // sorting mode
+    function applySongSort() {
+        scanner.sortMode(synthwv_pref_settings.song_sort)
+        window.allTracks = scanner.search(songmodel.folder, "")
+        window.results   = scanner.search(songmodel.folder, search_bar.text)
+    }
+
     property int timeSkip: musplay.duration > 390000 ? 20000 : 10000
 
     // use current audio ouput device
@@ -245,15 +268,8 @@ ApplicationWindow {
          textRole: "description"
 
          onActivated: (index) => {
-             audioOutput.device = mediaDevices.audioOutputs[index]
+             musplay.audioOutput.device = mediaDevices.audioOutputs[index]
          }
-    }
-
-    Connections {
-        target: musplay
-        function onSourceChanged() {
-            Qt.callLater(musplay.albumart.updateArt)
-        }
     }
 
     Item {
@@ -274,23 +290,6 @@ ApplicationWindow {
          }
     }
 }
-
-    // detect f1 key press
-    /*
-    Shortcut {
-    id: menu_f1
-
-    sequence: "F1"
-    context: Qt.ApplicationShortcut
-    onActivated: {
-        menubar_swv.visible = !menubar_swv.visible
-
-         console.log("F1 pressed")
-         console.log("Menu bar visible:", menubar_swv.visible)
-        }
-    }
-    */
-
     Item {
     id: muscontrols
     enabled: !(mainTab.currentIndex === 4 || mainTab.currentIndex === 5)
@@ -302,7 +301,6 @@ ApplicationWindow {
     context: Qt.ApplicationShortcut
     onActivated: {
         window.playAt(window.queue_current + 1)
-        db.incrementPlayCount(source)
          console.log("] pressed")
          console.log("FORWARD")
         }
@@ -336,9 +334,8 @@ ApplicationWindow {
 
         musplay.position = posNow
         }
-
-         console.log("< pressed")
-         console.log("REWIND")
+        window.skip_count++
+        console.log("Went back by 10 seconds.")
         }
     }
 
@@ -355,9 +352,9 @@ ApplicationWindow {
 
         musplay.position = posNow
         }
-
-         console.log("> pressed")
-         console.log("FORWARD")
+        window.skip_count++
+         console.log("Skipped ahead by 10 seconds.")
+        console.log("Skips:", skip_count)
         }
     }
 
@@ -385,42 +382,99 @@ ApplicationWindow {
  }
     }
 
-    // commented out in the public source code; will be removed entirely once near completion
-   /*  menuBar: MenuBar {
-        id: menubar_swv
-        visible: false
+    Menu {
+        id: contMenu
 
         Menu {
+            id: playlistMenu
+            title: qsTr("Add to a playlist")
 
-            title: qsTr("&File")
-            Action {
-                text: qsTr("&Select other folder")
-                onTriggered: {
-                    folderdial.open()
+            Instantiator {
+                id: pListInst
+                model: db.playlists
+
+                delegate: MenuItem {
+                            required property var modelData
+
+                            text: modelData.name
+
+                            onTriggered: {
+                                if (!window.contextTrack)
+                                    return
+
+                                db.addTrackToPlaylist(
+                                    modelData.id,
+                                    window.contextTrack.fileUrl.toString()
+                                )
+                            }
+                        }
+
+                onObjectAdded: function(index, object) {
+                    playlistMenu.insertItem(index, object)
+                }
+
+                onObjectRemoved: function(index, object) {
+                    playlistMenu.removeItem(object)
                 }
             }
-
-            Action {
-                text: qsTr("&Quit")
-                onTriggered: {
-                    window.close()
-                }
-            }
-
         }
 
-        Menu {
-            title: qsTr("&Help")
-            Action {
-                text: qsTr("&About synthWV")
-                onTriggered: {
-                    infodiag.open()
-                }
+
+        MenuItem {
+            text: qsTr("Create new playlist…")
+
+            // visible: db.playlists.length === 0
+
+            onTriggered: {
+                createpListDialog.open()
             }
         }
-    }
-    */
 
+            MenuItem {
+                id: queue_add
+                text: qsTr("Add to queue")
+                onTriggered: {
+                console.log("Queue")
+            }
+            }
+            MenuItem {
+                id: fav
+
+                readonly property bool isFav: {
+                       if (!window.contextTrack)
+                           return false
+
+                       return window.favouriteSet[
+                           window.normaliseUrl(window.contextTrack.fileUrl)
+                       ] === true
+                   }
+
+
+                text: isFav
+                      ? qsTr("Remove from favourites")
+                      : qsTr("Add to favourites")
+
+                onTriggered: {
+                    if (!window.contextTrack) {
+                        console.warn("No track was passed to the context menu")
+                        return
+                    }
+
+                    db.setFavourite(window.contextTrack.fileUrl, !isFav)
+                }
+            }
+            MenuItem {
+                id: original_location
+                text: qsTr("Show original location")
+
+                onTriggered: {
+                    if (window.contextTrack)
+                        db.openFileLocation(window.contextTrack.fileUrl)
+                }
+            }
+            }
+
+    // what folder do you want to use?
     FolderDialog {
         id: folderdial
 
@@ -441,6 +495,48 @@ ApplicationWindow {
             console.log("All tracks:", window.allTracks.length)
         }
     }
+
+    Dialog {
+    id: createpListDialog
+    title: qsTr("Create new playlist")
+    modal: true
+    implicitWidth: 350
+    implicitHeight: 110
+    standardButtons: Dialog.Ok | Dialog.Cancel
+    anchors.centerIn: parent
+
+    property string pListName: ""
+
+    contentItem: TextField {
+        id: pListNField
+        placeholderText: qsTr("Enter the playlist name")
+        selectByMouse: true
+
+        onTextChanged: {
+            createpListDialog.pListName = text
+        }
+
+    }
+
+    onAccepted: {
+    const name = pListName.trim()
+
+        if (name.length > 0) {
+            db.createPlaylist(name)
+            console.log("Created playlist:", name)
+        }
+
+        pListName = ""
+        pListNField.clear()
+    }
+
+
+    onRejected: {
+        pListName = ""
+        pListNField.clear()
+    }
+
+}
 
     // SIDE BAR
    SideTabBar {
@@ -488,13 +584,20 @@ ApplicationWindow {
                     albums: window.filteredAlbums
 
                     onAlbumSelected: function(albumData) {
-                          window.selectedAlbum = albumData
-                          mainTab.currentIndex = 5
+                        window.selectedPList = null
+                        window.selectedAlbum = albumData
+                        mainTab.currentIndex = 5
                       }
                 }
 
                 SongList {
                     id: songlistView
+                    onContShow: function(track) {
+                         console.log("Context menu received track:", JSON.stringify(track))
+
+                        window.contextTrack = track
+                        contMenu.popup()
+                    }
                 }
 
 
@@ -504,6 +607,15 @@ ApplicationWindow {
 
                 PlaylistDisplay {
                     id: playlistView
+                    playlists: db.playlists
+
+                    onPlaylistSelected: function(pListData) {
+                        window.selectedAlbum = null
+                         window.selectedPList = pListData
+                         mainTab.currentIndex = 5
+                    }
+
+
                 }
 
                 Preferences {
@@ -514,15 +626,24 @@ ApplicationWindow {
                     // signals to apply certains settings
                     onGlassSel: synthwv_pref_settings.theme_mplay = "glass"
                     onSimpleSel: synthwv_pref_settings.theme_mplay = "simple"
-                    onQtSel: synthwv_pref_settings.theme_mplay = "vanilla"
+                    // onQtSel: synthwv_pref_settings.theme_mplay = "vanilla"
+
+                    onReverseChecked: synthwv_pref_settings.reverse = "no"
 
                     onFolderRequested: folderdial.open()
+
+                    songSort: synthwv_pref_settings.song_sort
+                    onSongSortChosen: function(mode) {
+                        synthwv_pref_settings.song_sort = mode
+                        window.applySongSort()
+                    }
                 }
 
                 AlbumPage {
                     id: albumPage
                     albumData: window.selectedAlbum
-                }
+                    pListData: window.selectedPList
+                    }
 
             }
         }
@@ -530,12 +651,16 @@ ApplicationWindow {
     TextField {
         z: 96
         id: search_bar
+
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: 65
         anchors.rightMargin: 65
         anchors.topMargin: 30
+
+        leftPadding: 5
+        rightPadding: 5
 
         height: 40
         font.pixelSize: 14
@@ -618,27 +743,45 @@ ApplicationWindow {
     MediaPlayer {
         id: musplay
 
-        // Only advance when the player confirms that playback ended.
+        property int lastPos: 0
+        onSourceChanged: lastPos = 0
+
+        // counts each completed loop (EndOfMedia doesn't fire between loops)
+        onPositionChanged: {
+            if (loops !== 1 && duration > 0
+                    && lastPos > duration - 3000
+                    && position < lastPos
+                    && position < 1500) {
+                console.log("Loop completed, counting play")
+                db.incrementPlayCount(source)
+            }
+            lastPos = position
+        }
+
         onMediaStatusChanged: {
             console.log("Media status:", mediaStatus,
                         "| Position:", position,
                         "| Duration:", duration,
-                        "| Current track:", window.queue_current)
+                        "| Current track:", window.queue_current,
+                        "| Skips:", skip_count)
+            // console.log(skip_count)
 
             if (mediaStatus === MediaPlayer.EndOfMedia) {
-                console.log("Track completed. Advancing queue.")
-                db.incrementPlayCount(source)
+                if (skip_count > skip_limit) {
+                    console.log("You skipped the track for more than", skip_limit + " times. The play count will not increment.")
+                } else {
+                    skip_count = 0
+                    db.incrementPlayCount(source)
+                }
                 window.playAt(window.queue_current + 1)
             }
 
             if (mediaStatus === MediaPlayer.InvalidMedia) {
-                console.error("INVALID MEDIA:",
-                              errorString,
-                              "| Source:", source)
+                console.error("INVALID MEDIA:", errorString, "| Source:", source)
             }
         }
 
-        // Report playback errors separately.
+
         onErrorOccurred: function(error, errorString) {
             console.error("Playback error:", error, errorString)
         }
@@ -661,6 +804,7 @@ ApplicationWindow {
                 window.hasEmbeddedArt = false
             }
         }
+
     }
 
     // only appears on first start
@@ -672,13 +816,13 @@ ApplicationWindow {
             }
 
             // initialItem: Main
-            visible:  welcomescrn_settings.welcome_show === "true"
+            visible: welcomescrn_settings.welcome_show === "true"
             initialItem: Welcome {
 
             // copy from preferences
             onGlassSel: synthwv_pref_settings.theme_mplay = "glass"
             onSimpleSel: synthwv_pref_settings.theme_mplay = "simple"
-            onQtSel: synthwv_pref_settings.theme_mplay = "vanilla"
+           // [UNUSED] onQtSel: synthwv_pref_settings.theme_mplay = "vanilla"
 
             // opens the dialogue to select folder
             onFolderRequested: folderdial.open()

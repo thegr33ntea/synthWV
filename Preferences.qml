@@ -11,11 +11,14 @@ Item {
     property var devices
     property var output
     property url currentFolder: StandardPaths.writableLocation(StandardPaths.MusicLocation)
-    property string osName: (Qt.platform.os.charAt(0).toUpperCase() + Qt.platform.os.slice(1))
+    property string songSort: "album"
 
     signal simpleSel()
     signal glassSel()
-    signal qtSel()
+    // signal qtSel() // now scrapped, kept for compatibility purposes until resolved
+    signal reverseChecked()
+
+    signal songSortChosen (string mode)
     signal folderRequested()
 
     ButtonGroup {
@@ -46,10 +49,10 @@ Item {
 
         Label {
             Layout.alignment: Qt.AlignLeft
-            Layout.margins: 10
+            Layout.margins: 5
 
             text: qsTr("Preferences")
-            font.pixelSize: 18
+            font.pixelSize: 20
             font.bold: true
         }
 
@@ -113,9 +116,11 @@ Item {
         }
 
         // Sorting selection
-        ColumnLayout {
+        RowLayout {
             Layout.leftMargin: 10
             spacing: 4
+        ColumnLayout {
+            // holds the mode
 
             Label {
                 Layout.alignment: Qt.AlignLeft
@@ -125,67 +130,35 @@ Item {
                 font.pixelSize: 15
                 font.bold: true
             }
+            Switch {
+                id: reverse_switch
+                text: qsTr("Reverse sorting")
+                checked: window.reverse
 
-            RadioButton {
-                text: qsTr("Song name (A - Z)")
-                ButtonGroup.group: sorting
-                checked: true
+                onToggled: window.reverse = checked ? "yes" : "no"
 
-                onCheckedChanged: {
-                    if (checked)
-                        console.log("Forwards alphabet track")
+            }
+            Repeater {
+                model: [
+                    { label: qsTr("Album"), mode: "album" },
+                    // { label: qsTr("Album (Z - A)"),      mode: "album_reverse" },
+                    { label: qsTr("Song name"),  mode: "title" },
+                    { label: qsTr("Artist"),  mode: "artist" },
+                    // { label: qsTr("Song name (Z - A)"),  mode: "title_reverse" },
+                    { label: qsTr("Runtime"),            mode: "duration" }
+                ]
+
+
+                delegate: RadioButton {
+                    required property var modelData
+                    text: modelData.label
+                    ButtonGroup.group: sorting
+                    checked: preferencesPage.songSort === modelData.mode
+                    onClicked: preferencesPage.songSortChosen(modelData.mode)
                 }
             }
+        }
 
-            RadioButton {
-                text: qsTr("Song name (Z - A)")
-                ButtonGroup.group: sorting
-
-                onCheckedChanged: {
-                    if (checked)
-                        console.log("Backwards alphabet track")
-                }
-            }
-
-            RadioButton {
-                text: qsTr("Album name (A - Z)")
-                ButtonGroup.group: sorting
-
-                onCheckedChanged: {
-                    if (checked)
-                        console.log("Forwards album")
-                }
-            }
-
-            RadioButton {
-                text: qsTr("Album (Z - A)")
-                ButtonGroup.group: sorting
-
-                onCheckedChanged: {
-                    if (checked)
-                        console.log("Backwards album")
-                }
-            }
-
-            RadioButton {
-                text: qsTr("Track number")
-                ButtonGroup.group: sorting
-
-                onCheckedChanged: {
-                    if (checked)
-                        console.log("Track number")
-                }
-            }
-
-            RadioButton {
-                text: qsTr("Runtime")
-                ButtonGroup.group: sorting
-
-                onCheckedChanged: {
-                    if (checked)
-                        console.log("RUNTIME")
-                }
-            }
         }
 
 
@@ -246,11 +219,11 @@ Item {
                    }
                Label {
                    id: desc
-                   text: qsTr("A jam-packed music player for ") + osName + qsTr(".")
+                   text: qsTr("A jam-packed music player for ") + window.osName + qsTr(".")
                }
                Label {
                    id: ver
-                   text: "(v1.0) Liverpool, Alpha 20261215"
+                   text: "(v1.0) Liverpool, Alpha 20261222"
                }
 
                Label {

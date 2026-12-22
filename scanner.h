@@ -28,6 +28,13 @@ public:
     // albums_set() on a worker thread; result arrives via albumsReady().
     Q_INVOKABLE void scanAsync(const QUrl &folder);
 
+    // sorting mode
+    Q_INVOKABLE void sortMode(const QString &mode) { m_songSort = mode; }
+
+private:
+
+    QString m_songSort = "title";
+
 signals:
     void albumsReady(const QVariantList &albums);
     void scanProgress(int done, int total, const QString &file);

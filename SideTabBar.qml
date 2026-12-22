@@ -1,3 +1,5 @@
+// SideTabBar.qml - The sidebar, used to navigate through the application.
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -8,8 +10,10 @@ Rectangle {
     // for onclicks
     signal albumClick()
     signal songsClick()
-    signal prefCall()
+    signal artistClick()
+    signal genreClick()
     signal favClick()
+    signal prefCall()
 
     signal plLstClick()
     signal favouriteclick()
@@ -54,23 +58,23 @@ Rectangle {
 
         Item {
 
-            Layout.preferredWidth: 30
-            Layout.preferredHeight: 30
+            Layout.preferredWidth: 26
+            Layout.preferredHeight: 26
         Image {
         id: album_icon
         source: "resources/album.svg"
 
         anchors.centerIn: parent
 
-        sourceSize: Qt.size(30, 30)
+        sourceSize: Qt.size(26, 26)
         visible: false
 
         }
 
         MultiEffect {
             source: album_icon
-            width: 30
-            height: 30
+            width: 26
+            height: 26
             anchors.centerIn: parent
             brightness: isDark ? 1.0 : 0.0
             colorization: 1.0
@@ -94,21 +98,21 @@ Rectangle {
 
         Item {
 
-            Layout.preferredWidth: 30
-            Layout.preferredHeight: 30
+            Layout.preferredWidth: 26
+            Layout.preferredHeight: 26
         Image {
         id: song_icon
         source: "resources/music.svg"
         anchors.centerIn: parent
-        sourceSize: Qt.size(30, 30)
+        sourceSize: Qt.size(26, 26)
         visible: false
 
         }
 
         MultiEffect {
             source: song_icon
-            width: 30
-            height: 30
+            width: 26
+            height: 26
             anchors.centerIn: parent
             brightness: isDark ? 1.0 : 0.0
             colorization: 1.0
@@ -132,21 +136,21 @@ Rectangle {
 
         Item {
 
-            Layout.preferredWidth: 30
-            Layout.preferredHeight: 30
+            Layout.preferredWidth: 26
+            Layout.preferredHeight: 26
         Image {
         id: plist_icon
         source: "resources/cassette-tape.svg"
         anchors.centerIn: parent
-        sourceSize: Qt.size(30, 30)
+        sourceSize: Qt.size(26, 26)
         visible: false
 
         }
 
         MultiEffect {
             source: plist_icon
-            width: 30
-            height: 30
+            width: 26
+            height: 26
             anchors.centerIn: parent
             brightness: isDark ? 1.0 : 0.0
             colorization: 1.0
@@ -170,21 +174,21 @@ Rectangle {
         }
         Item {
 
-            Layout.preferredWidth: 30
-            Layout.preferredHeight: 30
+            Layout.preferredWidth: 26
+            Layout.preferredHeight: 26
         Image {
         id: fav_icon
         source: "resources/favourite.svg"
         anchors.centerIn: parent
-        sourceSize: Qt.size(30, 30)
+        sourceSize: Qt.size(26, 26)
         visible: false
 
         }
 
         MultiEffect {
             source: fav_icon
-            width: 30
-            height: 30
+            width: 26
+            height: 26
             anchors.centerIn: parent
             brightness: isDark ? 1.0 : 0.0
             colorization: 1.0
@@ -209,21 +213,21 @@ Rectangle {
 
         Item {
 
-        Layout.preferredWidth: 30
-        Layout.preferredHeight: 30
+        Layout.preferredWidth: 26
+        Layout.preferredHeight: 26
     Image {
     id: search_icon
     source: "resources/search.svg"
     anchors.centerIn: parent
-    sourceSize: Qt.size(30, 30)
+    sourceSize: Qt.size(26, 26)
     visible: false
 
     }
 
     MultiEffect {
         source: search_icon
-        width: 30
-        height: 30
+        width: 26
+        height: 26
         anchors.centerIn: parent
         brightness: isDark ? 1.0 : 0.0
         colorization: 1.0
@@ -257,21 +261,21 @@ Rectangle {
         // << should minimise the prefcall, but for now it opens the preferences
         Item {
 
-        Layout.preferredWidth: 30
-        Layout.preferredHeight: 30
+        Layout.preferredWidth: 26
+        Layout.preferredHeight: 26
     Image {
     id: pref_icon
     source: "resources/settings.svg"
     anchors.centerIn: parent
-    sourceSize: Qt.size(30, 30)
+    sourceSize: Qt.size(26, 26)
     visible: false
 
     }
 
     MultiEffect {
         source: pref_icon
-        width: 30
-        height: 30
+        width: 26
+        height: 26
         anchors.centerIn: parent
         brightness: isDark ? 1.0 : 0.0
         colorization: 1.0

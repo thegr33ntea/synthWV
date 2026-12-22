@@ -29,12 +29,7 @@ ApplicationWindow {
     property bool hasEmbeddedArt: false
     property int artRevision: 0
 
-
     property color slider_colour: "#808080"
-
-    // theme
-    // property bool useGradient: synthhwv_pref_settings.theme === "simple"
-     // property bool useBlur: synthhwv_pref_settings.theme === "glass"
 
     // if the gradient has a light colour, white. if not, dark grey.
     property color textColour: {
@@ -65,7 +60,7 @@ ApplicationWindow {
     property int scanDone: 0
     property int scanTotal: 0
     property string scanFile: ""
-    // property bool shuffle: false
+    property bool shuffle: false
 
     function startScan() {
         scanDone = 0
@@ -181,8 +176,11 @@ ApplicationWindow {
 Component.onCompleted: {
     window.results = scanner.search(songmodel.folder, "")
     window.albums = scanner.albums_set(songmodel.folder)
-}
 
+        console.log("Default output:", mediaDevices.defaultAudioOutput.description)
+        console.log("Player output:", audioOutput.device.description,
+                    "| muted:", audioOutput.muted, "| volume:", audioOutput.volume)
+}
 
     /* converts time from ms to mins and seconds respectively
      m = mins, s = seconds
@@ -348,45 +346,6 @@ Component.onCompleted: {
     }
  }
 
-    Dialog {
-        id: infodiag
-        title: qsTr("About synthWV")
-        anchors.centerIn: Overlay.overlay
-           width: 400
-           height: 225
-           font.pixelSize: 12
-
-           Column {
-               spacing: 10
-               anchors.centerIn: parent
-               Label {
-                   id: progtitle
-                   text: qsTr("synthWV by greentea")
-                   font.bold: true
-               }
-           Label {
-               id: desc
-               text: qsTr("A jam-packed music player for Linux.")
-           }
-           Label {
-               id: ver
-               text: "(v1.0) Liverpool, Alpha 20261215"
-           }
-
-           Label {
-               id: achtung_proto
-               text: qsTr("As with every alphas, nearly everything here may be VERY rough.\nBut hey, I am sure things will be better in the final version!")
-               wrapMode: Text.WordWrap
-           }
-           Button {
-               id: okbutton
-               text: qsTr("OK")
-               onClicked: {
-                   infodiag.close()
-               }
-           }
-           }
-           }
     }
 
     // commented out in the public source code; will be removed entirely once near completion
@@ -516,7 +475,6 @@ Component.onCompleted: {
                     // signals to apply certains settings
                     onGlassSel: synthwv_pref_settings.theme_mplay = "glass"
                     onSimpleSel: synthwv_pref_settings.theme_mplay = "simple"
-                    onQtSel: synthwv_pref_settings.theme_mplay = "vanilla"
 
                     onFolderRequested: folderdial.open()
                 }
@@ -620,7 +578,22 @@ Component.onCompleted: {
     MediaPlayer {
         id: musplay
 
-        // Only advance when the player confirms that playback ended.
+
+        property int lastPos: 0
+        onSourceChanged: lastPos = 0
+
+        // counts each completed loop (EndOfMedia doesn't fire between loops)
+        onPositionChanged: {
+            if (loops !== 1 && duration > 0
+                       && lastPos > duration - 3000
+                       && position < lastPos
+                       && position < 1500) {
+                   console.log("Loop completed, counting play")
+                   db.incrementPlayCount(source)
+               }
+               lastPos = position
+        }
+
         onMediaStatusChanged: {
             console.log("Media status:", mediaStatus,
                         "| Position:", position,
@@ -628,19 +601,15 @@ Component.onCompleted: {
                         "| Current track:", window.queue_current)
 
             if (mediaStatus === MediaPlayer.EndOfMedia) {
-                console.log("Track completed. Advancing queue.")
                 db.incrementPlayCount(source)
                 window.playAt(window.queue_current + 1)
             }
 
             if (mediaStatus === MediaPlayer.InvalidMedia) {
-                console.error("INVALID MEDIA:",
-                              errorString,
-                              "| Source:", source)
+                console.error("INVALID MEDIA:", errorString, "| Source:", source)
             }
         }
 
-        // Report playback errors separately.
         onErrorOccurred: function(error, errorString) {
             console.error("Playback error:", error, errorString)
         }
@@ -680,7 +649,6 @@ Component.onCompleted: {
             // copy from preferences
             onGlassSel: synthwv_pref_settings.theme_mplay = "glass"
             onSimpleSel: synthwv_pref_settings.theme_mplay = "simple"
-            onQtSel: synthwv_pref_settings.theme_mplay = "vanilla"
 
             // opens the dialogue to select folder
             onFolderRequested: folderdial.open()

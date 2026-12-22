@@ -10,7 +10,8 @@ Item {
     }
     id: root
 
-
+    // passes track
+    signal contShow(var track)
 
     SystemPalette {
         id: sysPalette
@@ -26,14 +27,14 @@ Item {
 
         anchors.fill: parent
         spacing: 2
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10
+        anchors.leftMargin: 5
+        anchors.rightMargin: 5
     Label {
         text: qsTr("Songs")
         // color: sysPalette.windowText
 
         font.pixelSize: 20
-        Layout.margins: 10
+        Layout.margins: 5
         font.bold: true
         wrapMode: Text.WordWrap
 
@@ -58,9 +59,9 @@ Item {
         Layout.topMargin: 2
         Layout.leftMargin: 5
         Layout.rightMargin: 5
-        Layout.bottomMargin: 125
+        anchors.bottomMargin: 115
         clip: true
-        spacing: 2
+        spacing: 5
 
 
         // enables keyboard navigation
@@ -80,13 +81,13 @@ Item {
             required property int index
 
             width: musiclist_view.width
-            height: 48
+            height: 44
             // font.pixelSize: 15
 
             leftPadding: 2
             rightPadding: 2
-            topPadding: 0
-            bottomPadding: 0
+            topPadding: 1
+            bottomPadding: 1
 
             highlighted: index === window.queue_current
 
@@ -200,7 +201,9 @@ Item {
             TapHandler {
                 // show something if right click
                 acceptedButtons: Qt.RightButton
-                onTapped: contMenu.popup()
+                onTapped: {
+                        root.contShow(songRow.modelData)
+                    }
             }
 
             MouseArea {
@@ -218,6 +221,7 @@ Item {
             text: "No songs found"
             color: "white"
         }
+        /*
     Menu {
         id: contMenu
 
@@ -253,13 +257,14 @@ Item {
             }
             MenuItem {
                 id: edit_tag
-                text: qsTr("Edit tag")
+                text: qsTr("Show original location")
                 onTriggered: {
-
-                console.log("Edit tag")
+                const fileUrl = modelData.tracks[i].fileUrl
+                db.openFileLocation(fileUrl)
+                console.log("Show original location")
                 }
             }
-            }
+            } */
 
                 }
     }

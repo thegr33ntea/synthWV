@@ -1,5 +1,5 @@
 
-// AlbumPage.qml - The album and a list of its songs.
+// AlbumPage.qml - The album and a list of its songs. It is also utilised to show the playlist and it's songs
 
 import QtQuick
 import QtQuick.Controls
@@ -8,9 +8,15 @@ import QtQuick.Effects
 
 Item {
     id: root
-    property var albumData
+    property var albumData: null
+    property var pListData: null
+   // property var pListSel: null
+
+    readonly property bool isPlaylist: root.pListData !== null
 
     property color artwork_colour: "#808080"
+
+
 
     Behavior on artwork_colour {
         ColorAnimation { duration: 500 }
@@ -29,31 +35,87 @@ Item {
 
     signal returngrid()
 
-    // Matches the album's tracks against the library results.
+    function trackPath(url) {
+        if (url === undefined || url === null)
+            return ""
+
+        var value = url.toString()
+
+        // Convert file:/// URLs into normal filesystem paths.
+        if (value.startsWith("file://"))
+            value = decodeURIComponent(value.replace(/^file:\/\//, ""))
+
+        return value
+    }
+
+    // tracks
     property var tracks: {
-        if (!albumData || !albumData.tracks || !window.results)
+    if (isPlaylist) {
+        if (!pListData || !window.allTracks)
             return []
 
+        // Refresh when playlist contents change.
+        var playlistSnapshot = db.playlists
+
+        // Retrieve ordered file URLs.
+        var urls = db.playlistTracks(pListData.id)
         var out = []
 
-        for (var i = 0; i < albumData.tracks.length; i++) {
-            var t = albumData.tracks[i]
-            var idx = -1
+        for (var i = 0; i < urls.length; i++) {
+            var playlistUrl = root.trackPath(urls[i])
+            var found = false
 
-            for (var j = 0; j < window.results.length; j++) {
-                if (window.results[j].fileUrl === t.fileUrl) {
-                    idx = j
+            for (var j = 0; j < window.allTracks.length; j++) {
+                var libraryTrack = window.allTracks[j]
+
+                if (root.trackPath(libraryTrack.fileUrl) === playlistUrl) {
+                    console.log("MATCH FOUND:", libraryTrack.title)
+
+                    out.push({
+                        track: libraryTrack,
+                        index: j
+                    })
+
+                    found = true
                     break
                 }
             }
 
-            if (idx >= 0)
-                out.push({ track: t, index: idx })
+            if (!found)
+                console.log("NO MATCH for playlist URL:", playlistUrl)
         }
 
         return out
     }
 
+    // Normal album handling.
+    if (!albumData || !albumData.tracks || !window.results)
+        return []
+
+    var albumTracks = []
+
+    for (var a = 0; a < albumData.tracks.length; a++) {
+        var t = albumData.tracks[a]
+        var idx = -1
+
+        for (var b = 0; b < window.results.length; b++) {
+            if (window.results[b].fileUrl.toString() ===
+                    t.fileUrl.toString()) {
+                idx = b
+                break
+            }
+        }
+
+        if (idx >= 0) {
+            albumTracks.push({
+                track: t,
+                index: idx
+            })
+        }
+    }
+
+    return albumTracks
+}
     // Blurred artwork background ("glass" theme).
     Rectangle {
         id: background
@@ -66,7 +128,9 @@ Item {
             id: album_bg
             anchors.fill: parent
             fillMode: Image.PreserveAspectCrop
-            source: albumData ? albumData.cover : ""
+            source: root.isPlaylist
+                    ? ""
+                    : albumData ? albumData.cover : ""
             sourceSize: Qt.size(64, 64)
             asynchronous: true
             cache: true
@@ -129,7 +193,9 @@ Item {
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: true
-                    source: albumData ? albumData.cover : ""
+                    source: root.isPlaylist
+                            ? ""
+                            : albumData ? albumData.cover : ""
                 }
 
                 // Rounded-corner mask.
@@ -171,17 +237,24 @@ Item {
                 spacing: 2
 
                 Label {
-                    text: root.albumData && root.albumData.year
-                          ? root.albumData.year
-                          : "Eon"
+                    id: year_label
+                    visible: !root.isPlaylist
+                    text: root.isPlaylist
+                              ? ""
+                              : root.albumData && root.albumData.year
+                                ? root.albumData.year
+                                : "Eon"
                 color: root.textColour
                     font.pixelSize: 14
                 }
 
                 Label {
-                    text: root.albumData
-                          ? root.albumData.album
-                          : "No album selected"
+                    id: album_label
+                    text: root.isPlaylist
+                             ? root.pListData.name
+                             : root.albumData
+                               ? root.albumData.album
+                               : "No album selected"
 
                     Layout.fillWidth: true
                     elide: Text.ElideRight
@@ -191,9 +264,11 @@ Item {
                 }
 
                 Label {
-                    text: root.albumData
-                          ? root.albumData.artist
-                          : "???"
+                    text: root.isPlaylist
+                          ? qsTr("Playlist")
+                          : root.albumData
+                            ? root.albumData.artist
+                            : "???"
 
                     Layout.fillWidth: true
                     elide: Text.ElideRight
@@ -242,6 +317,7 @@ Item {
                             cursorShape: Qt.PointingHandCursor
 
                             onClicked: {
+                                window.shuffle = false
                                 if (root.tracks.length === 0)
                                     return
 
@@ -289,16 +365,20 @@ Item {
                         cursorShape: Qt.PointingHandCursor
 
                         onClicked: {
+
                             if (root.tracks.length === 0)
-                                return
+                                   return
 
-                            root.currentTrackUrl = root.tracks[0].track.fileUrl
+                               var list = root.tracks.map(function(t) {
+                                   return t.track
+                               })
 
-                            var list = root.tracks.map(function(t) {
-                                return t.track
-                            })
+                               var start = Math.floor(Math.random() * list.length)
 
-                            window.playQueue(0, list)
+                               root.currentTrackUrl = list[start].fileUrl
+                               window.shuffle = true
+                               window.playQueue(start, list)
+
                         }
                     }
                 }
@@ -375,11 +455,17 @@ Item {
                         Layout.preferredWidth: 30
 
                         text: index + 1
+                        visible: !root.isPlaylist
                         color: root.textColour
                     }
 
+                    // title of the track, duh.
+                    ColumnLayout {
                     Label {
+                        id: track_title
                         text: modelData.track.title
+
+                        Layout.leftMargin: root.isPlaylist ? 15 : 0
 
                         Layout.fillWidth: true
 
@@ -388,6 +474,67 @@ Item {
                         font.bold: true
                     }
 
+                    Label {
+                        id: artist_name
+                        text: modelData.track.artist || "Unknown artist"
+
+                        Layout.leftMargin: root.isPlaylist ? 15 : 0
+
+                        visible: {
+                            if (root.isPlaylist)
+                                return true
+
+                            if (!root.albumData || !modelData.track.artist)
+                                return false
+
+                            return modelData.track.artist.trim().toLowerCase()
+                                   !== root.albumData.artist.trim().toLowerCase()
+                        }
+
+                        Layout.fillWidth: true
+
+                        elide: Text.ElideRight
+                        color: root.textColour
+                        font.pixelSize: 12
+                    }
+
+                    }
+
+                /*
+                    // the song's play count, adopted from SongList.qml
+                    Label {
+                        id: playcount
+                        horizontalAlignment: Text.AlignRight
+                        font.pixelSize: 13
+                        opacity: 0.7
+
+                        readonly property int plays: {
+                            db.revision
+                            return db.playCount(modelData.fileUrl)
+                        }
+
+                        // only shows up when the song is played
+                        visible: plays > 0
+
+                        text: String(plays)
+
+
+                        leftPadding: 10
+                        rightPadding: 10
+                        topPadding: 4
+                        bottomPadding: 4
+                        Layout.alignment: Qt.AlignVCenter
+
+
+                        background: Rectangle {
+
+                            radius: 15
+                            color: Qt.alpha(sysPalette.highlight, 0.49)
+                        }
+                    }
+                    */
+
+                    // duration of the track
                     Label {
                         Layout.alignment: Qt.AlignRight
                         Layout.rightMargin: 15
