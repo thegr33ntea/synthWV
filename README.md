@@ -5,7 +5,6 @@ NOTE: This application is in the very early stages. Expect to see bugs, stuff th
 
 Prerequisites for compiling:
 
-Qt toolkit (minimum version: 6.8)
-
-TagLib
+Qt toolkit (minimum version: 6.8)\
+TagLib\
 ![synthWV, duh.](assets/preview.png)
