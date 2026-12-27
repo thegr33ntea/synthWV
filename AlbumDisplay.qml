@@ -13,8 +13,8 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 115
         anchors.left: parent.left
+        anchors.bottomMargin: 120
         anchors.right: parent.right
         anchors.leftMargin: 5
         anchors.rightMargin: 5

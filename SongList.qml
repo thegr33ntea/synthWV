@@ -31,17 +31,12 @@ Item {
         anchors.rightMargin: 5
     Label {
         text: qsTr("Songs")
-        // color: sysPalette.windowText
+        color: sysPalette.windowText
 
         font.pixelSize: 20
         Layout.margins: 5
         font.bold: true
         wrapMode: Text.WordWrap
-
-        /* anchors.fill: parent
-        anchors.margins: 10
-        */
-
     }
 
     ListView {
@@ -59,7 +54,7 @@ Item {
         Layout.topMargin: 2
         Layout.leftMargin: 5
         Layout.rightMargin: 5
-        anchors.bottomMargin: 115
+        anchors.bottomMargin: 120
         clip: true
         spacing: 5
 
@@ -80,6 +75,8 @@ Item {
             id: no_songs_found
             anchors.centerIn: parent
             width: parent.width - 40
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
 
             visible: musiclist_view.count === 0
 
@@ -226,50 +223,6 @@ Item {
                 acceptedButtons: Qt.NoButton
 
         }
-        /*
-    Menu {
-        id: contMenu
-
-        MenuItem {
-            id: playlist_add
-            text: qsTr("Add to a playlist")
-            onTriggered: {
-            console.log("Playlist")
-        }
-        }
-            MenuItem {
-                id: queue_add
-                text: qsTr("Add to queue")
-                onTriggered: {
-                console.log("Queue")
-            }
-            }
-            MenuItem {
-                id: fav
-
-                readonly property bool isFav: {
-                    const favSet = window.favouriteSet
-                    return favSet[window.normaliseUrl(modelData.fileUrl)] === true
-                }
-
-                text: isFav
-                      ? qsTr("Remove from favourites")
-                      : qsTr("Add to favourites")
-
-                onTriggered: {
-                    db.setFavourite(modelData.fileUrl, !isFav)
-                }
-            }
-            MenuItem {
-                id: edit_tag
-                text: qsTr("Show original location")
-                onTriggered: {
-                const fileUrl = modelData.tracks[i].fileUrl
-                db.openFileLocation(fileUrl)
-                console.log("Show original location")
-                }
-            }
-            } */
 
                 }
     }

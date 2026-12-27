@@ -73,7 +73,7 @@ Item {
         Layout.topMargin: 2
         Layout.leftMargin: 5
         Layout.rightMargin: 5
-        Layout.bottomMargin: 125
+        Layout.bottomMargin: 120
         clip: true
         spacing: 2
 
@@ -93,6 +93,8 @@ Item {
             id: no_fav_found
             anchors.centerIn: parent
             width: parent.width - 40
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
 
             visible: favlist_view.count === 0
 

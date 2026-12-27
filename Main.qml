@@ -197,7 +197,7 @@ ApplicationWindow {
     id: settings
     Settings {
         id: synthwv_pref_settings
-        location: StandardPaths.writableLocation(StandardPaths.AppConfigLocation) + "/synthwv.ini"
+        location: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/synthwv.ini"
         category: "Player"
 
         property string theme_mplay: "glass"

@@ -69,7 +69,7 @@ Item {
 
         ComboBox {
             Layout.alignment: Qt.AlignLeft
-            Layout.leftMargin: 10
+            Layout.leftMargin: 15
             Layout.preferredWidth: 300
 
             model: preferencesPage.devices.audioOutputs
@@ -82,9 +82,11 @@ Item {
 
         Label {
             Layout.alignment: Qt.AlignLeft
-            Layout.margins: 10
+            Layout.leftMargin: 10
+            Layout.bottomMargin: 5
 
             text: qsTr("Change music player theme")
+
             font.pixelSize: 15
             font.bold: true
         }
@@ -126,13 +128,13 @@ Item {
 
             Label {
                 Layout.alignment: Qt.AlignLeft
-                Layout.margins: 10
-
+                Layout.bottomMargin: 5
                 text: qsTr("Sorting")
                 font.pixelSize: 15
                 font.bold: true
             }
             CheckBox {
+                Layout.leftMargin: 5
                 id: reverse_box
                 text: qsTr("Reverse order")
                 checked: preferencesPage.reverseSort
@@ -142,15 +144,15 @@ Item {
             Repeater {
                 model: [
                     { label: qsTr("Album"), mode: "album" },
-                    // { label: qsTr("Album (Z - A)"),      mode: "album_reverse" },
                     { label: qsTr("Song name"),  mode: "title" },
                     { label: qsTr("Artist"),  mode: "artist" },
-                    // { label: qsTr("Song name (Z - A)"),  mode: "title_reverse" },
                     { label: qsTr("Runtime"),            mode: "duration" }
                 ]
 
 
                 delegate: RadioButton {
+                    Layout.leftMargin: 5
+
                     required property var modelData
                     text: modelData.label
                     ButtonGroup.group: sorting
@@ -164,24 +166,22 @@ Item {
 
 
         ColumnLayout {
-            Layout.leftMargin: 10
             spacing: 4
+            Layout.leftMargin: 10
 
         Label {
             Layout.alignment: Qt.AlignLeft
-            Layout.leftMargin: 10
 
             text: qsTr("Change folder")
             font.pixelSize: 15
             font.bold: true
+            Layout.bottomMargin: 5
         }
-
-
 
         Label {
             Layout.alignment: Qt.AlignLeft
-            Layout.leftMargin: 10
-            Layout.topMargin: 3
+            Layout.bottomMargin: 5
+
             text: qsTr("Current folder is set to: ") + decodeURIComponent(preferencesPage.currentFolder.toString().replace("file://", ""))
             font.pixelSize: 13
             font.bold: false
@@ -189,24 +189,20 @@ Item {
 
         Button {
             text: qsTr("Select a folder")
-            Layout.leftMargin: 10
+            Layout.leftMargin: 5
 
             onClicked: {
                 onClicked: preferencesPage.folderRequested()
             }
-
-
         }
-
-        }
-
+    }
 
         Dialog {
             id: infodiag
             title: qsTr("About synthWV")
             anchors.centerIn: Overlay.overlay
-               width: 400
-               height: 250
+               width: 460
+               height: 285
                font.pixelSize: 14
 
                Column {
@@ -224,6 +220,7 @@ Item {
                Label {
                    id: ver
                    text: "(v1.0) Liverpool, Alpha 20261228"
+                   font.bold: true
                }
 
                Label {
@@ -237,9 +234,16 @@ Item {
                        cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
                    }
                }
+
+               Label {
+                   id: license_info
+                   text: qsTr("<b>synthWV</b> is free software under the GNU GPL v3 or later.<br>It comes with no warranty whatsoever.")
+                   wrapMode: Text.WordWrap
+               }
+
                Label {
                    id: lucide_credit
-                   text: qsTr("Icons used in the app have been taken from <a href=\"https://lucide.dev\">Lucide</a>.<br>Lucide's assets fall under the ISC License.")
+                   text: qsTr("Icons used in the app have been taken from <b><a href=\"https://lucide.dev\">Lucide</a></b>.<br>Lucide's assets fall under the ISC License.")
                    wrapMode: Text.WordWrap
                    onLinkActivated: (link) => Qt.openUrlExternally(link)
 
@@ -258,14 +262,13 @@ Item {
             }
         }
 
-
         ColumnLayout {
             Layout.leftMargin: 10
             spacing: 4
 
         Label {
             Layout.alignment: Qt.AlignLeft
-            Layout.leftMargin: 10
+            Layout.bottomMargin: 5
 
             text: qsTr("About synthWV")
             font.pixelSize: 15
@@ -275,19 +278,17 @@ Item {
         Button {
             text: qsTr("Check version")
             Layout.alignment: Qt.AlignLeft
-            Layout.leftMargin: 10
+            Layout.leftMargin: 5
 
             onClicked: {
                 onClicked: infodiag.open()
             }
-
-
         }
-        }
+    }
 
         Item {
             Layout.fillHeight: true
+            }
         }
-    }
     }
 }
