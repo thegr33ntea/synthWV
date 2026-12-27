@@ -74,6 +74,20 @@ Item {
 
         model: window.results
 
+
+        // when no songs were found
+        Label {
+            id: no_songs_found
+            anchors.centerIn: parent
+            width: parent.width - 40
+
+            visible: musiclist_view.count === 0
+
+            text: "Hmm... I don't think you have any tunes to groove to."
+            color: palette.windowText
+            opacity: 0.65
+        }
+
         // displays list of songs
         delegate: ItemDelegate {
             id: songRow
@@ -211,15 +225,6 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.NoButton
 
-        }
-        // when no songs were found
-        Label {
-            anchors.centerIn: parent
-
-            visible: musiclist_view.count === 0
-
-            text: "No songs found"
-            color: "white"
         }
         /*
     Menu {

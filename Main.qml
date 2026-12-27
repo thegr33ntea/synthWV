@@ -89,7 +89,7 @@ ApplicationWindow {
 
     // preferences for synthwv
     readonly property var theme: ["glass", "simple"]
-    readonly property var sort_option: ["albums", "artist", "song", "runtime"]
+    readonly property var sort_option: ["albums", "artist", "title", "duration", ""]
     readonly property var reverse: ["no", "yes"]
 
     // counts the total amount of times skipped
@@ -197,11 +197,13 @@ ApplicationWindow {
     id: settings
     Settings {
         id: synthwv_pref_settings
+        location: StandardPaths.writableLocation(StandardPaths.AppConfigLocation) + "/synthwv.ini"
         category: "Player"
 
         property string theme_mplay: "glass"
         property string song_sort: "album"
         property string reverse_enabled: "no"
+        property url mus_dir: StandardPaths.writableLocation(StandardPaths.MusicLocation)
 
     }
     Settings {
@@ -209,6 +211,7 @@ ApplicationWindow {
         category: "Misc"
 
         property string welcome_show: "true"
+        // only in here for testing purposes, will not be present in a finished version
 
     }
     }
@@ -222,18 +225,9 @@ ApplicationWindow {
 
 
     Component.onCompleted: {
-        scanner.sortMode(synthwv_pref_settings.song_sort)
-        window.allTracks = scanner.search(songmodel.folder, "")
-        window.results = window.allTracks
+        applySongSort()
         window.albums = scanner.albums_set(songmodel.folder)
-
-
-        scanner.setSortMode(synthwv_pref_settings.song_sort)
-        window.allTracks = scanner.search(songmodel.folder, "")
-
-        console.log("DIAG allTracks:", allTracks.length,
-                    "| fav keys:", JSON.stringify(Object.keys(favouriteSet)),
-                    "| favouriteTracks:", favouriteTracks.length)
+        window.results = window.allTracks
     }
 
     /* converts time from ms to mins and seconds respectively
@@ -247,9 +241,14 @@ ApplicationWindow {
         return m + ":" + (s < 10 ? "0" : "") + s
     }
 
+    function sortModeString() {
+        const suffix = synthwv_pref_settings.reverse_enabled === "yes" ? "_revrs" : ""
+        return synthwv_pref_settings.song_sort + suffix
+    }
+
     // sorting mode
     function applySongSort() {
-        scanner.sortMode(synthwv_pref_settings.song_sort)
+        scanner.sortMode(sortModeString())
         window.allTracks = scanner.search(songmodel.folder, "")
         window.results   = scanner.search(songmodel.folder, search_bar.text)
     }
@@ -476,7 +475,7 @@ ApplicationWindow {
 
     // what folder do you want to use?
     FolderDialog {
-        id: folderdial
+        id: folder_choose
 
         currentFolder: StandardPaths.writableLocation(
             StandardPaths.MusicLocation
@@ -485,7 +484,7 @@ ApplicationWindow {
         title: qsTr("Select music folder")
 
         onAccepted: {
-            songmodel.folder = selectedFolder
+            synthwv_pref_settings.mus_dir = selectedFolder
 
             window.allTracks = scanner.search(songmodel.folder, "")
             window.results = scanner.search(songmodel.folder, search_bar.text)
@@ -628,9 +627,14 @@ ApplicationWindow {
                     onSimpleSel: synthwv_pref_settings.theme_mplay = "simple"
                     // onQtSel: synthwv_pref_settings.theme_mplay = "vanilla"
 
-                    onReverseChecked: synthwv_pref_settings.reverse = "no"
+                    reverseSort: synthwv_pref_settings.reverse_enabled === "yes"
+                    onReverseToggled: function(enabled) {
+                                               synthwv_pref_settings.reverse_enabled = enabled ? "yes" : "no"
+                                               window.applySongSort()
+                        }
 
-                    onFolderRequested: folderdial.open()
+                    onFolderRequested: folder_choose.open()
+                    currentFolder: synthwv_pref_settings.mus_dir
 
                     songSort: synthwv_pref_settings.song_sort
                     onSongSortChosen: function(mode) {
@@ -742,7 +746,7 @@ ApplicationWindow {
     // filters so that only popular music file formats can show
     FolderListModel {
         id: songmodel
-        folder: StandardPaths.writableLocation(StandardPaths.MusicLocation)
+        folder: synthwv_pref_settings.mus_dir
         showDirs: false
         caseSensitive: false
         nameFilters: ["*.wav", "*.flac", "*.mp3", "*.m4a", "*.ogg", "*.ogx", "*.oga", "*.aiff", "*.aif", "*.opus", "*.wma"]
@@ -833,7 +837,7 @@ ApplicationWindow {
            // [UNUSED] onQtSel: synthwv_pref_settings.theme_mplay = "vanilla"
 
             // opens the dialogue to select folder
-            onFolderRequested: folderdial.open()
+            onFolderRequested: folder_choose.open()
 
             // disable welcome screen after it's done
             onFinished:  welcomescrn_settings.welcome_show = "false"

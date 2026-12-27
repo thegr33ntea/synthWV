@@ -5,7 +5,7 @@ import QtQuick.Layouts
 
 Item {
     Component.onCompleted: {
-        console.log("========== FAVOURITES DIAGNOSTICS ==========")
+        console.log("========== FAVOURITES ==========")
 
         console.log("Favourites list loaded")
         console.log("All tracks:", window.allTracks.length)
@@ -41,14 +41,14 @@ Item {
 
         anchors.fill: parent
         spacing: 2
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10
+        anchors.leftMargin: 5
+        anchors.rightMargin: 5
     Label {
         text: qsTr("Favourites")
         // color: sysPalette.windowText
 
         font.pixelSize: 20
-        Layout.margins: 10
+        Layout.margins: 5
         font.bold: true
         wrapMode: Text.WordWrap
 
@@ -59,7 +59,7 @@ Item {
     }
 
     ListView {
-        id: musiclist_view
+        id: favlist_view
 
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -82,11 +82,24 @@ Item {
         keyNavigationEnabled: true
         focus: true
 
-        /* Keys.onUpPressed: musiclist_view.incrementCurrentIndex()
-        Keys.onDownPressed: musiclist_view.decrementCurrentIndex()
+        /* Keys.onUpPressed: favlist_view.incrementCurrentIndex()
+        Keys.onDownPressed: favlist_view.decrementCurrentIndex()
         */
 
         model: window.favouriteTracks
+
+        // when no songs were favourited
+        Label {
+            id: no_fav_found
+            anchors.centerIn: parent
+            width: parent.width - 40
+
+            visible: favlist_view.count === 0
+
+            text: "You haven't favourited anything yet!\nRight click on a song to add a tune you love."
+            color: palette.windowText
+            opacity: 0.65
+        }
 
         // displays list of songs
         delegate: ItemDelegate {
@@ -94,7 +107,7 @@ Item {
             required property var modelData
             required property int index
 
-            width: musiclist_view.width
+            width: favlist_view.width
             height: 48
             // font.pixelSize: 15
 
@@ -110,8 +123,8 @@ Item {
             // anchors.fill: parent
             spacing: 13
             ColumnLayout {
-                Layout.preferredWidth: Math.round(musiclist_view.width * 0.38)
-                Layout.maximumWidth: Math.round(musiclist_view.width * 0.38)
+                Layout.preferredWidth: Math.round(favlist_view.width * 0.38)
+                Layout.maximumWidth: Math.round(favlist_view.width * 0.38)
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
                 Layout.leftMargin: 10
                 spacing: 0
@@ -223,15 +236,6 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.NoButton
 
-        }
-        // when no songs were found
-        Label {
-            anchors.centerIn: parent
-
-            visible: musiclist_view.count === 0
-
-            text: "No songs found"
-            color: "white"
         }
         Menu {
             id: contMenu

@@ -1,5 +1,4 @@
-// pragma Singleton
-
+// Preferences.qml - Here are the preferences, duh.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -16,7 +15,10 @@ Item {
     signal simpleSel()
     signal glassSel()
     // signal qtSel() // now scrapped, kept for compatibility purposes until resolved
+
     signal reverseChecked()
+    property bool reverseSort: false
+    signal reverseToggled(bool enabled)
 
     signal songSortChosen (string mode)
     signal folderRequested()
@@ -49,7 +51,7 @@ Item {
 
         Label {
             Layout.alignment: Qt.AlignLeft
-            Layout.margins: 5
+            Layout.margins: 10
 
             text: qsTr("Preferences")
             font.pixelSize: 20
@@ -130,12 +132,11 @@ Item {
                 font.pixelSize: 15
                 font.bold: true
             }
-            Switch {
-                id: reverse_switch
-                text: qsTr("Reverse sorting")
-                checked: window.reverse
-
-                onToggled: window.reverse = checked ? "yes" : "no"
+            CheckBox {
+                id: reverse_box
+                text: qsTr("Reverse order")
+                checked: preferencesPage.reverseSort
+                onToggled: preferencesPage.reverseToggled(checked)
 
             }
             Repeater {
@@ -181,8 +182,7 @@ Item {
             Layout.alignment: Qt.AlignLeft
             Layout.leftMargin: 10
             Layout.topMargin: 3
-
-            text: qsTr("Current folder is set to: ") + currentFolder
+            text: qsTr("Current folder is set to: ") + decodeURIComponent(preferencesPage.currentFolder.toString().replace("file://", ""))
             font.pixelSize: 13
             font.bold: false
         }
@@ -205,9 +205,9 @@ Item {
             id: infodiag
             title: qsTr("About synthWV")
             anchors.centerIn: Overlay.overlay
-               width: 425
-               height: 225
-               font.pixelSize: 13
+               width: 400
+               height: 250
+               font.pixelSize: 14
 
                Column {
                    spacing: 10
@@ -223,14 +223,31 @@ Item {
                }
                Label {
                    id: ver
-                   text: "(v1.0) Liverpool, Alpha 20261222"
+                   text: "(v1.0) Liverpool, Alpha 20261228"
                }
 
                Label {
-                   id: achtung_proto
-                   text: qsTr("As with every alphas, nearly everything here may be VERY rough.\nBut hey, I am sure things will be better in the final version!")
+                   id: github_repo_link
+                   textFormat: Text.StyledText
+                   text: qsTr("Source code: <a href=\"https://github.com/thegr33ntea/synthWV\">GitHub</a>")
                    wrapMode: Text.WordWrap
+                   onLinkActivated: (link) => Qt.openUrlExternally(link)
+
+                   HoverHandler {
+                       cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+                   }
                }
+               Label {
+                   id: lucide_credit
+                   text: qsTr("Icons used in the app have been taken from <a href=\"https://lucide.dev\">Lucide</a>.<br>Lucide's assets fall under the ISC License.")
+                   wrapMode: Text.WordWrap
+                   onLinkActivated: (link) => Qt.openUrlExternally(link)
+
+                   HoverHandler {
+                       cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+                   }
+               }
+
                Button {
                    id: okbutton
                    text: qsTr("OK")
@@ -238,8 +255,8 @@ Item {
                        infodiag.close()
                    }
                }
-               }
-               }
+            }
+        }
 
 
         ColumnLayout {

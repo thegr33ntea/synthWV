@@ -358,6 +358,12 @@ void setSortMode(QVariantList &songs, const QString &mode)
                       if (r == 0) r = discCmp(ma, mb);
                       if (r == 0) r = trackCmp(ma, mb);
                       if (r == 0) r = cmp(ma, mb, "title");
+                  } else if (base == "artist") {
+                      r = cmp(ma, mb, "artist");
+                      if (r == 0) r = cmp(ma, mb, "album");
+                      if (r == 0) r = discCmp(ma, mb);
+                      if (r == 0) r = trackCmp(ma, mb);
+                      if (r == 0) r = cmp(ma, mb, "title");
                   } else if (base == "duration") {
                       r = ma["duration"].toInt() - mb["duration"].toInt();
                       if (r == 0) r = cmp(ma, mb, "title");
