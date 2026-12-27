@@ -643,6 +643,14 @@ ApplicationWindow {
                     id: albumPage
                     albumData: window.selectedAlbum
                     pListData: window.selectedPList
+
+                    onContShow: function(track) {
+                         console.log("Context menu received track:", JSON.stringify(track))
+
+                        window.contextTrack = track
+                        contMenu.popup()
+                    }
+
                     }
 
             }

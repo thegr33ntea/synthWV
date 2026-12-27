@@ -16,7 +16,8 @@ Item {
 
     property color artwork_colour: "#808080"
 
-
+    // passes track
+    signal contShow(var track)
 
     Behavior on artwork_colour {
         ColorAnimation { duration: 500 }
@@ -407,9 +408,9 @@ Item {
                 id: songs
 
                 width: ListView.view.width
-                height: 45
+                height: 42
 
-                font.pixelSize: 14
+                font.pixelSize: 13
 
                 // Highlight based on the actual playing track,
                 // not ListView.currentIndex.
@@ -474,6 +475,7 @@ Item {
                         font.bold: true
                     }
 
+                    // only shows if the user is vieweing a playlist or the contributing artists tag doesn't match the album artist
                     Label {
                         id: artist_name
                         text: modelData.track.artist || "Unknown artist"
@@ -550,6 +552,15 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.NoButton
                 }
+
+                TapHandler {
+                    // show something if right click
+                    acceptedButtons: Qt.RightButton
+                    onTapped: {
+                            root.contShow(songs.modelData)
+                        }
+                }
+
             }
         }
     }
