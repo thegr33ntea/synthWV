@@ -1,7 +1,8 @@
+// SongList.qml - Shows a list of the user's songs
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-
 
 Item {
     Component.onCompleted: {
@@ -54,19 +55,13 @@ Item {
         Layout.topMargin: 2
         Layout.leftMargin: 5
         Layout.rightMargin: 5
-        anchors.bottomMargin: 120
+        Layout.bottomMargin: 120
         clip: true
         spacing: 5
-
 
         // enables keyboard navigation
         keyNavigationEnabled: true
         focus: true
-
-        /* Keys.onUpPressed: musiclist_view.incrementCurrentIndex()
-        Keys.onDownPressed: musiclist_view.decrementCurrentIndex()
-        */
-
         model: window.results
 
 

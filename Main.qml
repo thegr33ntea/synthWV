@@ -495,26 +495,54 @@ ApplicationWindow {
         }
     }
 
+    // change image
+    FileDialog {
+        id: image_choose_plist
+        property int playlistId: -1
+        nameFilters: ["Images (*.png *.jpg *.jpeg *.webp *.heic)"]
+        onAccepted: {
+            if (playlistId === -1)
+                createpListDialog.pendingImage = selectedFile.toString()
+            else
+                db.setPListImage(playlistId, selectedFile)
+    }
+}
+
     Dialog {
     id: createpListDialog
     title: qsTr("Create new playlist")
     modal: true
     implicitWidth: 350
-    implicitHeight: 110
+    // implicitHeight: 125
     standardButtons: Dialog.Ok | Dialog.Cancel
     anchors.centerIn: parent
 
     property string pListName: ""
+    property string pendingImage: ""
 
-    contentItem: TextField {
+    contentItem: ColumnLayout {
+        id: changeplist_contents
+        // anchors.fill: parent
+        TextField {
         id: pListNField
+        Layout.fillWidth: true
+        // height: createpListDialog.implicitHeight * 0.9
         placeholderText: qsTr("Enter the playlist name")
         selectByMouse: true
 
         onTextChanged: {
             createpListDialog.pListName = text
         }
-
+        }
+        Button {
+            text: createpListDialog.pendingImage === "" ? qsTr("Choose image") : qsTr("Image selected")
+            Layout.alignment: Qt.AlignHCenter
+            onClicked: {
+                 image_choose_plist.playlistId = -1   // -1 means "new playlist"
+                 image_choose_plist.open()
+               // root.invokeImgChange(modelData.id) // from PlaylistDisplay.qml
+                    }
+                }
     }
 
     onAccepted: {
@@ -534,7 +562,6 @@ ApplicationWindow {
         pListName = ""
         pListNField.clear()
     }
-
 }
 
     // SIDE BAR
@@ -607,13 +634,18 @@ ApplicationWindow {
                 PlaylistDisplay {
                     id: playlistView
                     playlists: db.playlists
+                   // image_choose_plist.pListId = modelData.id
+
+                    onInvokeImgChange: function(playlistId) {
+                        image_choose_plist.playlistId = playlistId
+                        image_choose_plist.open()
+                    }
 
                     onPlaylistSelected: function(pListData) {
                         window.selectedAlbum = null
-                         window.selectedPList = pListData
-                         mainTab.currentIndex = 5
+                        window.selectedPList = pListData
+                        mainTab.currentIndex = 5
                     }
-
 
                 }
 

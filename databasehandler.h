@@ -34,16 +34,11 @@ public:
     Q_INVOKABLE bool isFavourite(const QUrl &track) const;
     Q_INVOKABLE QVariantList favouriteUrls() const;
 
-
-
-    // Playlist management
+    // playlist
     QVariantList playlists() const;
 
-    Q_INVOKABLE bool createPlaylist(
-        const QString &name
-        );
-
-
+    Q_INVOKABLE bool setPListImage(int id, const QUrl &image);
+    Q_INVOKABLE bool createPlaylist(const QString &name, const QUrl &image = QUrl());
     Q_INVOKABLE bool deletePlaylist(int playlistId);
 
 

@@ -44,6 +44,7 @@ QString DatabaseHandler::toPath(const QUrl &track)
 bool DatabaseHandler::createTables()
 {
     QSqlQuery q(m_db);
+    q.exec("ALTER TABLE playlists ADD COLUMN image TEXT NOT NULL DEFAULT ''");
 
     // tracks, handles the play count
     const bool ok = q.exec(
@@ -76,6 +77,7 @@ bool DatabaseHandler::createTables()
         "CREATE TABLE IF NOT EXISTS playlists ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT,"
         "name TEXT NOT NULL,"
+        "image TEXT NOT NULL DEFAULT '',"
         "created_at TEXT NOT NULL DEFAULT (datetime('now'))"
         ")"
         );
@@ -102,6 +104,20 @@ bool DatabaseHandler::createTables()
 
     return ok && favsOk && pListOK && pListTracksOK;
 
+}
+
+bool DatabaseHandler::setPListImage(int id, const QUrl &image)
+{
+    QSqlQuery q(m_db);
+
+    q.prepare("UPDATE playlists SET image = ? WHERE id = ?");
+    q.addBindValue(image.toString());
+    q.addBindValue(id);
+    if (!q.exec())
+        return false;
+
+    emit pListChanged();
+    return true;
 }
 
 bool DatabaseHandler::incrementPlayCount(const QUrl &track)
@@ -267,7 +283,7 @@ QVariantList DatabaseHandler::playlists() const
     QSqlQuery q(m_db);
 
     q.prepare(
-        "SELECT p.id, p.name, "
+        "SELECT p.id, p.name, p.image, "
         "COUNT(pt.track_path) AS track_count "
         "FROM playlists p "
         "LEFT JOIN playlist_tracks pt "
@@ -287,6 +303,7 @@ QVariantList DatabaseHandler::playlists() const
 
         playlist["id"] = q.value("id");
         playlist["name"] = q.value("name");
+        playlist["cover"] = q.value("image");
         playlist["trackCount"] = q.value("track_count");
 
         result << playlist;
@@ -296,7 +313,7 @@ QVariantList DatabaseHandler::playlists() const
 }
 
 
-bool DatabaseHandler::createPlaylist(const QString &name)
+bool DatabaseHandler::createPlaylist(const QString &name, const QUrl &image)
 {
     if (!m_db.isOpen())
         return false;
@@ -309,11 +326,12 @@ bool DatabaseHandler::createPlaylist(const QString &name)
     QSqlQuery q(m_db);
 
     q.prepare(
-        "INSERT INTO playlists (name) "
-        "VALUES (:name)"
+        "INSERT INTO playlists (name, image) "
+        "VALUES (:name, COALESCE(:image, ''))"
         );
 
     q.bindValue(":name", cleanName);
+    q.bindValue(":image", image.toString());
 
     if (!q.exec()) {
         qWarning() << "Create playlist failed:"

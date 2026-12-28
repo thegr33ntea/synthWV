@@ -26,15 +26,13 @@
 // File-local helpers, grouped by what they deal with.
 // Nothing in this namespace is visible outside scanner.cpp.
 // ==================================================
+
 namespace {
 
 // --------------------------------------------------
 // 1. WHICH FILES COUNT AS MUSIC
 // --------------------------------------------------
 
-// NOTE: search() accepts .ogx/.oga but the file counter and albums_set()
-// do not. This is how the original code behaved, so it is kept as-is
-// here, but it is probably unintentional.
 QStringList searchNameFilters()
 {
     return {
@@ -207,9 +205,6 @@ QUrl extractCoverToCache(const TagLib::FileRef &f, const QString &albumKey)
     const QString imagePath =
         cacheDir + "/" + QString::number(qHash(albumKey)) + ".png";
 
-    // TODO (kept from original): this check happens AFTER the image has been
-    // decoded and scaled, and the file is re-saved below regardless, so the
-    // cache doesn't actually save any work yet.
     QUrl result;
     if (QFile::exists(imagePath))
         result = QUrl::fromLocalFile(imagePath);
@@ -502,6 +497,7 @@ QVariantList Scanner::albums_set(const QUrl &folder)
 // --------------------------------------------------
 // ASYNC
 // --------------------------------------------------
+
 void Scanner::scanAsync(const QUrl &folder)
 {
     auto *w = new QFutureWatcher<QVariantList>(this);

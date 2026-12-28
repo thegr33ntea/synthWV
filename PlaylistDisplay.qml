@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
+import QtQuick.Dialogs
 
 Item {
     id: root
@@ -10,6 +11,7 @@ Item {
     property var playlists: []
 
     signal playlistSelected(var playlistData)
+    signal invokeImgChange(int playlistId)
 
     ColumnLayout {
         anchors.fill: parent
@@ -56,6 +58,8 @@ Item {
                         onTriggered: root.playlistSelected(modelData)
                     }
 
+
+
                     MenuItem {
                         text: qsTr("Add songs to playlist")
                         onTriggered: {
@@ -68,6 +72,10 @@ Item {
                         onTriggered: {
                             console.log("Rename:", modelData.name)
                         }
+                    }
+                    MenuItem {
+                        text: qsTr("Change image")
+                        onTriggered: root.invokeImgChange(modelData.id)
                     }
 
                     MenuItem {
@@ -104,24 +112,64 @@ Item {
                     Rectangle {
                         id: playlistSquare
 
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.maximumHeight: 260
+                        Layout.preferredWidth: Math.min(parent.width * 0.94, 260)
+                        Layout.preferredHeight: Layout.preferredWidth
                         Layout.alignment: Qt.AlignHCenter
+                        Layout.maximumHeight: 260
+
+                        layer.enabled: true
+                        layer.smooth: true
 
                         radius: 10
-                        color: "#353535"
                         clip: true
+                        color: "#353535"
+                               layer.effect: MultiEffect {
+                                   maskEnabled: true
+                                   maskSource: plistart_corners
+
+                                   maskThresholdMin: 0.5
+                                   maskSpreadAtMin: 1.0
+                               }
+
+                        Image {
+                            id: plist_art
+
+                            anchors.fill: parent
+                            fillMode: Image.PreserveAspectCrop
+                            antialiasing: true
+
+                            asynchronous: true
+                            cache: true
+                            source: modelData.cover || ""
+                        }
+
+                        // adopted code from MusPlayerUI.qml for rounded corners
+                        Rectangle {
+                            id: plistart_corners
+
+                            width: plist_art.width
+                            height: plist_art.height
+                            radius: 10
+                            visible: false
+                            color: "white"
+
+                            layer.enabled: true
+                            antialiasing: true
+                            // layer.textureSize: Qt.size(width * 2, height * 2)
+                        }
+
 
                         Label {
                             anchors.centerIn: parent
                             text: "♫"
+                            visible: plist_art.status !== Image.Ready
                             font.pixelSize: 64
                             color: "white"
                         }
 
                         TapHandler {
                             onTapped: {
+                                onTapped: root.playlistSelected(modelData)
                                 root.playlistSelected(modelData)
                             }
                         }

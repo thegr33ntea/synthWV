@@ -127,13 +127,19 @@ bool loadMainQml(QQmlApplicationEngine &engine)
 // Declaration order matters here: objects are destroyed in reverse,
 // and the database must outlive the engine.
 // --------------------------------------------------
+
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
     setApplicationInfo(app);
+    // automatically scales the window on higher rewsolutions (hopefully)?
+    QSettings s(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                    + "/synthwv.ini", QSettings::IniFormat);
+    const double scale = s.value("Player/ui_scale", 0).toDouble();
 
-    // Constructed but never used in the original; kept for identical behaviour.
-    QSettings settings;
+    // 0 means automatic; a QT_SCALE_FACTOR set by the user takes priority
+    if (scale >= 1.0 && scale <= 3.0 && !qEnvironmentVariableIsSet("QT_SCALE_FACTOR"))
+        qputenv("QT_SCALE_FACTOR", QByteArray::number(scale));
 
     QLockFile lock(QDir::temp().absoluteFilePath("synthwv.lock"));
     if (!acquireSingleInstanceLock(lock))

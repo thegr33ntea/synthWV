@@ -14,6 +14,11 @@ Item {
 
     readonly property bool isPlaylist: root.pListData !== null
 
+    readonly property string coverSource: {
+         const data = isPlaylist ? pListData : albumData
+         return data && data.cover ? data.cover.toString() : ""
+     }
+
     property color artwork_colour: "#808080"
 
     // passes track
@@ -129,9 +134,7 @@ Item {
             id: album_bg
             anchors.fill: parent
             fillMode: Image.PreserveAspectCrop
-            source: root.isPlaylist
-                    ? ""
-                    : albumData ? albumData.cover : ""
+             source: root.coverSource
             sourceSize: Qt.size(64, 64)
             asynchronous: true
             cache: true
@@ -194,9 +197,7 @@ Item {
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: true
-                    source: root.isPlaylist
-                            ? ""
-                            : albumData ? albumData.cover : ""
+                     source: root.coverSource
                 }
 
                 // Rounded-corner mask.
@@ -502,40 +503,6 @@ Item {
 
                     }
 
-                /*
-                    // the song's play count, adopted from SongList.qml
-                    Label {
-                        id: playcount
-                        horizontalAlignment: Text.AlignRight
-                        font.pixelSize: 13
-                        opacity: 0.7
-
-                        readonly property int plays: {
-                            db.revision
-                            return db.playCount(modelData.fileUrl)
-                        }
-
-                        // only shows up when the song is played
-                        visible: plays > 0
-
-                        text: String(plays)
-
-
-                        leftPadding: 10
-                        rightPadding: 10
-                        topPadding: 4
-                        bottomPadding: 4
-                        Layout.alignment: Qt.AlignVCenter
-
-
-                        background: Rectangle {
-
-                            radius: 15
-                            color: Qt.alpha(sysPalette.highlight, 0.49)
-                        }
-                    }
-                    */
-
                     // duration of the track
                     Label {
                         Layout.alignment: Qt.AlignRight
@@ -557,7 +524,7 @@ Item {
                     // show something if right click
                     acceptedButtons: Qt.RightButton
                     onTapped: {
-                            root.contShow(songs.modelData)
+                             root.contShow(modelData.track)
                         }
                 }
 
