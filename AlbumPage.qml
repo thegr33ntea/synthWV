@@ -477,7 +477,7 @@ Item {
                         elide: Text.ElideRight
                         color: root.textColour
                         font.bold: true
-                        font.pointSize: Application.font.pointSize
+                        font.pointSize: Application.font.pointSize * 0.9
                     }
 
                     // only shows if the user is vieweing a playlist or the contributing artists tag doesn't match the album artist
@@ -511,6 +511,7 @@ Item {
                     Label {
                         Layout.alignment: Qt.AlignRight
                         Layout.rightMargin: 15
+                        font.pointSize: Application.font.pointSize * 0.85
 
                         color: root.textColour
                         text: window.formatTime(modelData.track.duration)
