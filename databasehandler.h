@@ -13,6 +13,7 @@ class DatabaseHandler : public QObject
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
     Q_PROPERTY(int favouritesRevision READ favouritesRevision NOTIFY favouritesChanged)
 
+
     Q_PROPERTY(QVariantList playlists
                    READ playlists
                        NOTIFY pListChanged)
@@ -23,6 +24,7 @@ public:
     int revision() const { return m_revision; }
 
     bool isOpen() const;
+    Q_INVOKABLE void openFileLocation(const QUrl &track) const;
 
     // Callable from QML. Accepts a file:// URL (e.g. musplay.source).
     Q_INVOKABLE bool incrementPlayCount(const QUrl &track);

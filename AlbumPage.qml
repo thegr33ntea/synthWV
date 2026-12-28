@@ -409,7 +409,9 @@ Item {
                 id: songs
 
                 width: ListView.view.width
-                height: 42
+                height: 46
+                topPadding: 0
+                bottomPadding: 0
 
                 font.pixelSize: 13
 
@@ -463,17 +465,19 @@ Item {
 
                     // title of the track, duh.
                     ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
                     Label {
                         id: track_title
                         text: modelData.track.title
 
                         Layout.leftMargin: root.isPlaylist ? 15 : 0
-
                         Layout.fillWidth: true
 
                         elide: Text.ElideRight
                         color: root.textColour
                         font.bold: true
+                        font.pointSize: Application.font.pointSize
                     }
 
                     // only shows if the user is vieweing a playlist or the contributing artists tag doesn't match the album artist
@@ -498,7 +502,7 @@ Item {
 
                         elide: Text.ElideRight
                         color: root.textColour
-                        font.pixelSize: 12
+                        font.pointSize: Application.font.pointSize * 0.85
                     }
 
                     }

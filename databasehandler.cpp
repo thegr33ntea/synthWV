@@ -4,6 +4,8 @@
 #include <QDebug>
 #include <QDir>
 #include <QVariantMap>
+#include <QDesktopServices>
+#include <QFileInfo>
 
 DatabaseHandler::DatabaseHandler(const QString &dbPath, QObject *parent)
     : QObject(parent)
@@ -401,4 +403,12 @@ QVariantList DatabaseHandler::favouriteUrls() const
                                             : QUrl(path));
     }
     return urls;
+}
+
+void DatabaseHandler::openFileLocation(const QUrl &track) const
+{
+    const QFileInfo fi(track.toLocalFile());
+
+    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(fi.absolutePath())))
+        qWarning() << "Seems like I can't open your folder." << fi.absolutePath();
 }
